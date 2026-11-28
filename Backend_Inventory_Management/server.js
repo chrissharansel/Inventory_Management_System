@@ -1,6 +1,6 @@
 require("dotenv").config();
 const express=require("express"),cors=require("cors"),helmet=require("helmet"),rateLimit=require("express-rate-limit");
-const connectDB=require("./database/db");const auth=require("./middleware/auth");
+const connectDB=require("./database/db");const auth=require("./middleware/auth");const ensureAdmin=require("./scripts/ensureAdmin");
 const app=express(),port=process.env.PORT||4000;
 const allowedOrigins=(process.env.CLIENT_ORIGIN||"http://localhost:3000").split(",").map(x=>x.trim());
 app.use(helmet());app.use(cors({origin:(origin,cb)=>{if(!origin||allowedOrigins.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed by CORS"));}}));
@@ -11,4 +11,4 @@ app.use("/api/auth",loginLimiter,require("./routers/authRoutes"));
 app.use("/api/inventory",auth,require("./routers/inventoryRoutes"));
 app.use((req,res)=>res.status(404).json({message:"API route not found"}));
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({message:"Unexpected server error"});});
-connectDB().then(()=>app.listen(port,()=>console.log(`Inventory API listening on ${port}`))).catch(e=>{console.error(e);process.exit(1)});
+connectDB().then(async()=>{await ensureAdmin();app.listen(port,()=>console.log(`Inventory API listening on ${port}`));}).catch(e=>{console.error("Application startup failed:",e.message);process.exit(1)});

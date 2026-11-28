@@ -1,1 +1,5 @@
-const router=require("express").Router();const c=require("../controllers/authController");router.post("/login",c.login);module.exports=router;
+const router = require("express").Router();
+const controller = require("../controllers/authController");
+router.post("/register", controller.register);
+router.post("/login", controller.login);
+module.exports = router;

@@ -9,7 +9,6 @@ const SignUp = () => {
     name: '',
     email: '',
     password: '',
-    userType: 'customer', // Default role is set to 'customer'
   });
 
   const [error, setError] = useState(null);
@@ -48,10 +47,11 @@ const SignUp = () => {
     }
 
     try {
-      const response = await fetch('http://localhost:3000/user/signup', {
+      const apiBase = process.env.REACT_APP_API_URL || 'http://localhost:4000/api';
+      const response = await fetch(`${apiBase}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ name: formData.name, email: formData.email, password: formData.password }),
       });
 
       const data = await response.json();
@@ -59,7 +59,7 @@ const SignUp = () => {
       
       setSuccess(true);
       setError(null);
-      navigate('/verify-otp');
+      navigate('/login', { replace: true, state: { message: 'Account created. Please sign in.' } });
     } catch (error) {
       console.error('Error submitting the form:', error.message);
       setError(error.message || 'Error submitting the form. Please try again.');
@@ -118,19 +118,6 @@ const SignUp = () => {
                   className="show-password-checkbox"
                 />
                 {/* <label htmlFor="showPassword" className="show-password-label">Show Password</label> */}
-              </div>
-              <div className="input-group">
-                {/* <label htmlFor="userType" className="user-type-label">Role</label> */}
-                <select
-                  name="userType"
-                  value={formData.userType}
-                  onChange={handleChange}
-                  required
-                  className="signup-select"
-                >
-                  <option value="customer">Customer</option>
-                  <option value="admin">Admin</option>
-                </select>
               </div>
               <div className="password-criteria">
                 <h4>Password Requirements:</h4>
