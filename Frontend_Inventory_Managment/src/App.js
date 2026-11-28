@@ -1,110 +1,39 @@
-import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
-import { ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css"; // Import toast styles
-import SignUp from "./Login _signup_pages/SignUp";
-import VerifyOTP from "./Login _signup_pages/VerifyOTP";
-import LandingPage from "./Login _signup_pages/LandingPage";
-import Login from "./Login _signup_pages/Login";
-import Customer from "./Login _signup_pages/Customer";
-import ForgotPassword from "./Login _signup_pages/ForgotPassword";
-import ResetPassword from "./Login _signup_pages/PasswordReset";
-import Admin from "./Login _signup_pages/Admin";
-import { UserProvider } from "./Login _signup_pages/UserContext";
-import DashBoard from "./AdminPages/DashBoard";
-import Product from "./AdminPages/Product";
-import Order from "./AdminPages/Order";
-import Stock from "./AdminPages/Stock";
-import Sales from "./AdminPages/Sales";
-import ProductPage from "./CustomerPages/ProductPage";
-import HomePage from "./CustomerPages/HomePage";
-import Cart from "./CustomerPages/Cart";
-import OrderForm from "./CustomerPages/OrderForm";
-import Orders from "./CustomerPages/Orders";
-import AddProduct from "./AdminPages/AddProduct";
-import { CustomerProvider } from "./ContextApi/CustomerContext";
-import UpdateProduct from "./AdminPages/UpdateProduct";
-import SinglePageProduct from "./CustomerPages/SinglePageProduct";
-import { CartProvider } from "./ContextApi/CartContext";
-import SingleProductCart from "./CustomerPages/SingleProudctCart";
-import { OrdersProvider } from "./ContextApi/OrderContext";
-import ProtectedRoute from "./ProtectedRoute"; // Import the ProtectedRoute component
-import Account from "./CustomerPages/Account";
-import { CountsProvider } from "./ContextApi/CountsContext";
-
-const App = () => {
-  return (
-    <CustomerProvider>
-      <ToastContainer /> {/* Toast container for notifications */}
-      <OrdersProvider>
-        <CartProvider>
-          <UserProvider>
-            <CountsProvider>
-              <Router>
-                <Routes>
-                  {/* Public Routes */}
-                  <Route path="/" element={<LandingPage />} />
-                  <Route path="/verify-otp" element={<VerifyOTP />} />
-                  <Route path="/signup" element={<SignUp />} />
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/forgot-password" element={<ForgotPassword />} />
-                  <Route
-                    path="/reset-password/:token"
-                    element={<ResetPassword />}
-                  />
-
-                  {/* Admin Routes - Protected */}
-                  <Route
-                    path="/admin/:userId/*"
-                    element={
-                      <ProtectedRoute>
-                        <Admin />
-                      </ProtectedRoute>
-                    }
-                  >
-                    <Route path="dashboard" element={<DashBoard />} />
-                    <Route path="product" element={<Product />} />
-                    <Route path="order" element={<Order />} />
-                    <Route path="stock" element={<Stock />} />
-                    <Route path="sales" element={<Sales />} />
-                    <Route path="addproduct" element={<AddProduct />} />
-                    <Route
-                      path="updateproduct/:productId"
-                      element={<UpdateProduct />}
-                    />
-                  </Route>
-
-                  {/* Customer Routes - Protected */}
-                  <Route
-                    path="/customer/:userId/*"
-                    element={
-                      <ProtectedRoute>
-                        <Customer />
-                      </ProtectedRoute>
-                    }
-                  >
-                    <Route path="home" element={<HomePage />} />
-                    <Route path="product" element={<ProductPage />} />
-                    <Route path="orders" element={<Orders />} />
-                    <Route path="account" element={<Account />} />
-                    <Route path="cart" element={<Cart />} />
-                    <Route
-                      path="singleproductcart"
-                      element={<SingleProductCart />}
-                    />
-                    <Route
-                      path="singleproduct/:productId"
-                      element={<SinglePageProduct />}
-                    />
-                    <Route path="orderform" element={<OrderForm />} />
-                  </Route>
-                </Routes>
-              </Router>
-            </CountsProvider>
-          </UserProvider>
-        </CartProvider>
-      </OrdersProvider>
-    </CustomerProvider>
-  );
-};
-
+import React,{useCallback,useEffect,useMemo,useState} from "react";
+import axios from "axios";
+import "./index.css";
+const API=process.env.REACT_APP_API_URL||"http://localhost:4000/api";
+const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0);
+const date=d=>d?new Date(d).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
+function App(){
+ const [token,setToken]=useState(()=>localStorage.getItem("ims_token")||"");const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem("ims_user"))}catch{return null}});
+ const [page,setPage]=useState("Overview"),[stats,setStats]=useState(null),[products,setProducts]=useState([]),[movements,setMovements]=useState([]),[categories,setCategories]=useState([]),[search,setSearch]=useState(""),[filter,setFilter]=useState("all"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [modal,setModal]=useState(null),[form,setForm]=useState({name:"",productId:"",sku:"",category:"General",price:"",costPrice:"",quantity:"0",reorderLevel:"5",supplier:"",location:"Main warehouse",description:""}),[stockForm,setStockForm]=useState({type:"IN",quantity:"1",reason:"",reference:""});
+ const client=useMemo(()=>axios.create({baseURL:API,headers:token?{Authorization:`Bearer ${token}`}:{}}),[token]);
+ const logout=useCallback(()=>{localStorage.removeItem("ims_token");localStorage.removeItem("ims_user");setToken("");setUser(null);},[]);
+ const load=useCallback(async()=>{if(!token)return;setBusy(true);setError("");try{const [s,p,m,c]=await Promise.all([client.get("/inventory/dashboard"),client.get("/inventory/products",{params:{search,stock:filter,limit:200}}),client.get("/inventory/movements"),client.get("/inventory/categories")]);setStats(s.data);setProducts(p.data.items||[]);setMovements(m.data||[]);setCategories(c.data||[]);}catch(e){if(e.response?.status===401){logout();return;}setError(e.response?.data?.message||"Could not connect to inventory service.");}finally{setBusy(false);}},[client,token,search,filter,logout]);
+ useEffect(()=>{if(token)load();},[token,load]);
+ async function login(e){e.preventDefault();setBusy(true);setError("");try{const r=await axios.post(`${API}/auth/login`,{email:e.target.email.value,password:e.target.password.value});localStorage.setItem("ims_token",r.data.token);localStorage.setItem("ims_user",JSON.stringify(r.data.user));setToken(r.data.token);setUser(r.data.user);}catch(x){setError(x.response?.data?.message||"Unable to sign in");}finally{setBusy(false);}}
+ function openNew(){setForm({name:"",productId:"",sku:"",category:categories[0]||"General",price:"",costPrice:"",quantity:"0",reorderLevel:"5",supplier:"",location:"Main warehouse",description:""});setModal({kind:"product"});}
+ function openEdit(p){setForm({...p,quantity:String(p.quantity),price:String(p.price),costPrice:String(p.costPrice||0),reorderLevel:String(p.reorderLevel??5)});setModal({kind:"product",item:p});}
+ async function saveProduct(e){e.preventDefault();setBusy(true);try{const payload={...form,price:Number(form.price),costPrice:Number(form.costPrice||0),quantity:Number(form.quantity),reorderLevel:Number(form.reorderLevel)};if(modal.item){await client.put(`/inventory/products/${modal.item._id}`,payload);setNotice("Product details updated");}else{await client.post("/inventory/products",payload);setNotice("Product added to inventory");}setModal(null);await load();}catch(e){setError(e.response?.data?.message||"Could not save product");}finally{setBusy(false);}}
+ async function adjustStock(e){e.preventDefault();setBusy(true);try{await client.post(`/inventory/products/${modal.item._id}/stock`,{...stockForm,quantity:Number(stockForm.quantity)});setModal(null);setNotice("Stock movement recorded");await load();}catch(e){setError(e.response?.data?.message||"Stock adjustment failed");}finally{setBusy(false);}}
+ async function archive(p){if(!window.confirm(`Archive ${p.name}? It will no longer appear in active inventory.`))return;try{await client.delete(`/inventory/products/${p._id}`);setNotice("Product archived");load();}catch(e){setError(e.response?.data?.message||"Unable to archive product");}}
+ async function exportCsv(){try{const r=await client.get("/inventory/export",{responseType:"blob"});const url=URL.createObjectURL(r.data),a=document.createElement("a");a.href=url;a.download="inventory-export.csv";a.click();URL.revokeObjectURL(url);}catch(e){setError("Export failed");}}
+ if(!token)return <div className="login-shell"><div className="login-card"><div className="brand-mark">S</div><p className="eyebrow">STOCKWISE · INVENTORY OPERATIONS</p><h1>Welcome back.</h1><p className="muted">Sign in to manage your inventory workspace.</p>{error&&<div className="alert">{error}</div>}<form onSubmit={login}><label>Email address<input name="email" type="email" placeholder="admin@company.com" required autoComplete="username"/></label><label>Password<input name="password" type="password" placeholder="Enter your password" required autoComplete="current-password"/></label><button className="primary full" disabled={busy}>{busy?"Signing in…":"Sign in to workspace"}</button></form><p className="hint">Use an existing admin or manager account.</p></div><div className="login-aside"><div className="aside-orb"/><span className="eyebrow">INVENTORY, IN CONTROL</span><h2>Know what you have.<br/>Know what to do next.</h2><p>A clearer view of stock, movement and product performance — all in one place.</p><div className="aside-foot">STOCKWISE <span>INVENTORY MANAGEMENT</span></div></div></div>;
+ const nav=[{name:"Overview",icon:"◫"},{name:"Products",icon:"▦"},{name:"Stock levels",icon:"▤"},{name:"Movements",icon:"↗"}];
+ return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark small">S</div><div><b>stockwise</b><small>INVENTORY OS</small></div></div><div className="workspace-label">WORKSPACE</div><nav>{nav.map(n=><button key={n.name} onClick={()=>setPage(n.name)} className={page===n.name?"nav-item active":"nav-item"}><span>{n.icon}</span>{n.name}{n.name==="Stock levels"&&stats?.lowStock>0&&<i>{stats.lowStock}</i>}</button>)}</nav><div className="sidebar-bottom"><div className="help-card"><span>✳</span><b>Stay ahead of stockouts</b><p>Review reorder alerts every day to keep operations moving.</p></div><div className="profile"><div className="avatar">{(user?.name||"A").slice(0,1).toUpperCase()}</div><div className="profile-text"><b>{user?.name||"Administrator"}</b><small>{user?.role||"admin"}</small></div><button title="Sign out" onClick={logout}>↗</button></div></div></aside>
+ <main className="main"><header className="topbar"><div><span className="crumb">Workspace</span><span className="slash">/</span><b>{page}</b></div><div className="top-actions"><span className="live-dot"/> All systems operational <button className="icon-btn" onClick={load} title="Refresh">↻</button><div className="avatar">{(user?.name||"A").slice(0,1).toUpperCase()}</div></div></header>
+ <section className="content"><div className="page-heading"><div><p className="eyebrow">{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p><h1>{page==="Overview"?`Good day, ${(user?.name||"there").split(" ")[0]}.`:page}</h1><p className="muted">{page==="Overview"?"Here’s what’s happening with your inventory today.":page==="Products"?"Manage your catalog, pricing and product details.":page==="Stock levels"?"Monitor availability and act on replenishment needs.":"A complete audit trail of stock coming in and going out."}</p></div><div className="heading-actions"><button className="secondary" onClick={exportCsv}>↓ Export CSV</button><button className="primary" onClick={openNew}>＋ Add product</button></div></div>
+ {error&&<div className="alert dismiss" onClick={()=>setError("")}>{error}<b> ×</b></div>}{notice&&<div className="success dismiss" onClick={()=>setNotice("")}>{notice}<b> ×</b></div>}
+ {page==="Overview"&&<><div className="metrics"><Metric label="Total products" value={stats?.totalProducts??"—"} note="Active catalog items" icon="▦"/><Metric label="Units in stock" value={(stats?.totalUnits??0).toLocaleString("en-IN")} note="Across all locations" icon="▤"/><Metric label="Inventory retail value" value={money(stats?.retailValue)} note="At current selling price" icon="₹"/><Metric label="Needs attention" value={stats?.lowStock??0} note={`${stats?.outOfStock??0} products out of stock`} icon="!" alert/></div><div className="dashboard-grid"><div className="panel category-panel"><div className="panel-head"><div><h3>Inventory by category</h3><p>Product distribution across your catalog</p></div><span className="tag">LIVE</span></div>{(stats?.categoryBreakdown||[]).length?<div className="category-list">{stats.categoryBreakdown.map((c,i)=><div className="category-row" key={c._id}><div className="category-name"><span className={`category-dot dot-${i%5}`}/><b>{c._id}</b><small>{c.count} products · {c.units} units</small></div><div className="bar-track"><div className={`bar-fill fill-${i%5}`} style={{width:`${Math.max(4,c.count/Math.max(1,stats.totalProducts)*100)}%`}}/></div><strong>{Math.round(c.count/Math.max(1,stats.totalProducts)*100)}%</strong></div>)}</div>:<Empty text="Add products to see category distribution."/>}</div><div className="panel attention-panel"><div className="panel-head"><div><h3>Stock alerts</h3><p>Products that need your attention</p></div><button className="text-btn" onClick={()=>setPage("Stock levels")}>View all →</button></div><div className="alert-stat"><span className="alert-icon">!</span><div><b>{stats?.lowStock??0} low-stock items</b><small>At or below their reorder level</small></div></div><div className="alert-stat"><span className="alert-icon red">↘</span><div><b>{stats?.outOfStock??0} out of stock</b><small>Currently unavailable</small></div></div><button className="secondary full" onClick={()=>{setFilter("low");setPage("Stock levels")}}>Review stock levels</button></div><div className="panel recent-panel"><div className="panel-head"><div><h3>Recent stock activity</h3><p>Latest inventory movements</p></div><button className="text-btn" onClick={()=>setPage("Movements")}>View activity →</button></div><MovementTable items={(stats?.recentMovements||[])} compact/></div></div></>}
+ {(page==="Products"||page==="Stock levels")&&<div className="panel table-panel"><div className="table-toolbar"><div className="searchbox"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, SKU, category…"/></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option></select><span className="result-count">{products.length} products</span></div>{busy?<div className="loading">Loading inventory…</div>:<div className="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SKU / ID</th><th>CATEGORY</th><th>UNIT PRICE</th><th>AVAILABLE</th><th>STATUS</th><th/></tr></thead><tbody>{products.map(p=><tr key={p._id}><td><div className="product-cell"><div className="product-thumb">{p.name?.slice(0,1).toUpperCase()}</div><div><b>{p.name}</b><small>{p.supplier||p.location||"No supplier"}</small></div></div></td><td className="mono">{p.sku||p.productId}</td><td>{p.category}</td><td>{money(p.price)}</td><td><b>{p.quantity}</b><small className="subline">Reorder at {p.reorderLevel}</small></td><td><StockBadge p={p}/></td><td><div className="row-actions"><button title="Adjust stock" onClick={()=>{setStockForm({type:"IN",quantity:"1",reason:"",reference:""});setModal({kind:"stock",item:p});}}>±</button><button title="Edit product" onClick={()=>openEdit(p)}>✎</button><button title="Archive product" onClick={()=>archive(p)}>⌫</button></div></td></tr>)}</tbody></table>{!products.length&&<Empty text="No products match your search. Add a product to get started."/>}</div>}</div>}
+ {page==="Movements"&&<div className="panel table-panel"><div className="panel-head pad"><div><h3>Stock movement history</h3><p>Every recorded stock change, newest first</p></div><span className="tag">AUDIT LOG</span></div><MovementTable items={movements}/></div>}
+ <footer>Stockwise Inventory OS <span>·</span> Data refreshes when you make a change</footer></section></main>
+ {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(null)}}><div className="modal"><div className="modal-head"><div><p className="eyebrow">{modal.kind==="stock"?"INVENTORY CONTROL":modal.item?"CATALOG MANAGEMENT":"NEW CATALOG ITEM"}</p><h2>{modal.kind==="stock"?`Adjust ${modal.item.name}`:modal.item?"Edit product":"Add a product"}</h2></div><button className="close" onClick={()=>setModal(null)}>×</button></div>{modal.kind==="stock"?<form onSubmit={adjustStock}><div className="form-grid"><label>Movement type<select value={stockForm.type} onChange={e=>setStockForm({...stockForm,type:e.target.value})}><option value="IN">Stock received (+)</option><option value="OUT">Stock issued (−)</option><option value="ADJUSTMENT">Set exact stock</option></select></label><label>{stockForm.type==="ADJUSTMENT"?"New stock quantity":"Quantity"}<input type="number" min="1" step="1" required value={stockForm.quantity} onChange={e=>setStockForm({...stockForm,quantity:e.target.value})}/></label><label className="wide">Reason<input value={stockForm.reason} onChange={e=>setStockForm({...stockForm,reason:e.target.value})} placeholder="e.g. Purchase received, damaged goods"/></label><label className="wide">Reference / PO number<input value={stockForm.reference} onChange={e=>setStockForm({...stockForm,reference:e.target.value})} placeholder="Optional reference"/></label></div><p className="stock-current">Current available stock: <b>{modal.item.quantity} units</b></p><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(null)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving…":"Record movement"}</button></div></form>:<form onSubmit={saveProduct}><div className="form-grid"><label>Product name *<input required maxLength="140" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Product ID *<input required value={form.productId} onChange={e=>setForm({...form,productId:e.target.value.toUpperCase()})}/></label><label>SKU<input value={form.sku||""} onChange={e=>setForm({...form,sku:e.target.value.toUpperCase()})}/></label><label>Category *<input required list="category-options" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}/><datalist id="category-options">{categories.map(c=><option key={c} value={c}/>)}</datalist></label><label>Selling price (₹) *<input required type="number" min="0" step="0.01" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/></label><label>Cost price (₹)<input type="number" min="0" step="0.01" value={form.costPrice} onChange={e=>setForm({...form,costPrice:e.target.value})}/></label>{!modal.item&&<label>Opening quantity *<input required type="number" min="0" step="1" value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})}/></label>}<label>Reorder level<input type="number" min="0" step="1" value={form.reorderLevel} onChange={e=>setForm({...form,reorderLevel:e.target.value})}/></label><label>Supplier<input value={form.supplier} onChange={e=>setForm({...form,supplier:e.target.value})}/></label><label>Warehouse / location<input value={form.location} onChange={e=>setForm({...form,location:e.target.value})}/></label><label className="wide">Description<textarea rows="3" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label></div><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(null)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving…":modal.item?"Save changes":"Create product"}</button></div></form>}</div></div>}
+ </div>
+}
+function Metric({label,value,note,icon,alert}){return <div className="metric-card"><div className="metric-top"><span>{label}</span><i className={alert?"metric-icon warn":"metric-icon"}>{icon}</i></div><strong>{value}</strong><small>{note}</small></div>}
+function StockBadge({p}){return p.quantity===0?<span className="badge out">Out of stock</span>:p.quantity<=p.reorderLevel?<span className="badge low">Low stock</span>:<span className="badge healthy">In stock</span>}
+function Empty({text}){return <div className="empty"><span>▧</span><b>Nothing to show yet</b><p>{text}</p></div>}
+function MovementTable({items,compact}){return <div className="table-wrap"><table><thead><tr><th>PRODUCT</th><th>TYPE</th><th>QUANTITY</th><th>STOCK CHANGE</th><th>REASON / REFERENCE</th><th>DATE</th></tr></thead><tbody>{items.map(m=><tr key={m._id}><td><b>{m.productName}</b><small className="subline">{m.productId}</small></td><td><span className={`movement-type ${m.type.toLowerCase()}`}>{m.type}</span></td><td>{m.type==="OUT"?"−":m.type==="ADJUSTMENT"?"Set":"+"}{m.quantity}</td><td className="mono">{m.previousStock} → <b>{m.newStock}</b></td><td>{m.reason||m.reference||"—"}</td><td>{date(m.createdAt)}</td></tr>)}</tbody></table>{!items.length&&<Empty text="Stock activity will appear here when stock is received, issued or adjusted."/>}</div>}
 export default App;

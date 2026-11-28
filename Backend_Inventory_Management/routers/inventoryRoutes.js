@@ -1,0 +1,2 @@
+const router=require("express").Router();const c=require("../controllers/inventoryController");
+router.get("/dashboard",c.dashboard);router.get("/products",c.listProducts);router.post("/products",c.createProduct);router.put("/products/:id",c.updateProduct);router.delete("/products/:id",c.deleteProduct);router.post("/products/:id/stock",c.adjustStock);router.get("/movements",c.movements);router.get("/categories",c.categories);router.get("/export",c.exportProducts);module.exports=router;
